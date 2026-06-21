@@ -1,0 +1,452 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0" />
+  <title>QR Attendance — Check In</title>
+  <style>
+    :root {
+      --uws-blue: #003865;
+      --uws-light: #0078be;
+      --success:  #1a7a1a;
+      --error:    #ae1a1a;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+      background: #f0f4f8;
+      color: #222;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+    }
+
+    /* ── Header ── */
+    header {
+      width: 100%;
+      background: var(--uws-blue);
+      color: #fff;
+      padding: 14px 20px;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+    header h1 { font-size: 1.1rem; font-weight: 600; }
+    header p  { font-size: 0.8rem; opacity: .75; }
+
+    /* ── Login card ── */
+    #login-section {
+      margin: 40px auto;
+      background: #fff;
+      border-radius: 12px;
+      padding: 32px;
+      width: 90%;
+      max-width: 380px;
+      box-shadow: 0 4px 20px rgba(0,0,0,.1);
+    }
+    #login-section h2 { margin-bottom: 20px; color: var(--uws-blue); font-size: 1.2rem; }
+    .field { display: flex; flex-direction: column; gap: 6px; margin-bottom: 16px; }
+    .field label { font-size: 0.85rem; font-weight: 600; color: #444; }
+    .field input {
+      padding: 10px 14px;
+      border: 1.5px solid #ccc;
+      border-radius: 8px;
+      font-size: 1rem;
+      transition: border-color .2s;
+    }
+    .field input:focus { outline: none; border-color: var(--uws-blue); }
+    .btn {
+      width: 100%;
+      padding: 12px;
+      background: var(--uws-blue);
+      color: #fff;
+      border: none;
+      border-radius: 8px;
+      font-size: 1rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background .2s;
+    }
+    .btn:hover { background: var(--uws-light); }
+    .btn:disabled { background: #aaa; cursor: not-allowed; }
+    #login-error { color: var(--error); font-size: 0.85rem; margin-top: 10px; min-height: 18px; }
+
+    /* ── PIN section ── */
+    #pin-section {
+      display: none;
+      margin: 40px auto;
+      background: #fff;
+      border-radius: 12px;
+      padding: 32px;
+      width: 90%;
+      max-width: 380px;
+      box-shadow: 0 4px 20px rgba(0,0,0,.1);
+      text-align: center;
+    }
+    #pin-section h2 { color: var(--uws-blue); margin-bottom: 10px; }
+    #pin-section p  { font-size: .9rem; color: #555; margin-bottom: 20px; }
+    #pin-input {
+      font-size: 2rem;
+      letter-spacing: 0.5rem;
+      text-align: center;
+      width: 180px;
+      padding: 10px;
+      border: 2px solid var(--uws-blue);
+      border-radius: 8px;
+      margin-bottom: 16px;
+    }
+
+    /* ── Scanner section ── */
+    #scanner-section {
+      display: none;
+      width: 100%;
+      max-width: 440px;
+      margin: 20px auto;
+      text-align: center;
+    }
+    #scanner-section h2 { color: var(--uws-blue); margin-bottom: 8px; }
+    #scanner-section p  { font-size: .85rem; color: #555; margin-bottom: 12px; }
+    #camera-wrap {
+      position: relative;
+      width: 100%;
+      aspect-ratio: 1;
+      background: #000;
+      border-radius: 12px;
+      overflow: hidden;
+    }
+    #camera-feed {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
+    /* Scanning crosshair overlay */
+    .scan-overlay {
+      position: absolute; inset: 0;
+      display: flex; align-items: center; justify-content: center;
+      pointer-events: none;
+    }
+    .scan-corner {
+      position: absolute;
+      width: 50px; height: 50px;
+      border-color: #fff;
+      border-style: solid;
+      border-width: 0;
+      opacity: .8;
+    }
+    .scan-corner.tl { top: 20px; left: 20px; border-top-width: 3px; border-left-width: 3px; }
+    .scan-corner.tr { top: 20px; right: 20px; border-top-width: 3px; border-right-width: 3px; }
+    .scan-corner.bl { bottom: 20px; left: 20px; border-bottom-width: 3px; border-left-width: 3px; }
+    .scan-corner.br { bottom: 20px; right: 20px; border-bottom-width: 3px; border-right-width: 3px; }
+
+    #scan-status {
+      margin-top: 12px;
+      font-size: .9rem;
+      color: #555;
+      min-height: 22px;
+    }
+
+    /* ── Feedback overlay ── */
+    #feedback-overlay {
+      display: none;
+      position: fixed; inset: 0;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      font-size: 1.4rem;
+      font-weight: 700;
+      color: #fff;
+      z-index: 999;
+      padding: 40px;
+      text-align: center;
+    }
+    #feedback-overlay.success { background: var(--success); }
+    #feedback-overlay.error   { background: var(--error); }
+    .feedback-icon { font-size: 5rem; margin-bottom: 20px; }
+    .feedback-sub  { font-size: 1rem; margin-top: 12px; opacity: .85; }
+    .feedback-retry {
+      margin-top: 24px;
+      padding: 10px 28px;
+      background: rgba(255,255,255,.25);
+      border: 2px solid rgba(255,255,255,.5);
+      border-radius: 8px;
+      color: #fff;
+      font-size: 1rem;
+      cursor: pointer;
+    }
+  </style>
+</head>
+<body>
+
+<header>
+  <div>
+    <h1>UWS Smart QR Attendance</h1>
+    <p id="user-label">Please sign in</p>
+  </div>
+</header>
+
+<!-- ── LOGIN ── -->
+<section id="login-section" aria-label="Sign in">
+  <h2>Student Sign In</h2>
+  <div class="field">
+    <label for="email">University Email</label>
+    <input type="email" id="email" autocomplete="email"
+           placeholder="b0xxxxxxx@studentmail.uws.ac.uk" />
+  </div>
+  <div class="field">
+    <label for="password">Password</label>
+    <input type="password" id="password" autocomplete="current-password"
+           placeholder="Your password" />
+  </div>
+  <button class="btn" id="login-btn" onclick="doLogin()">Sign In</button>
+  <p id="login-error" role="alert" aria-live="polite"></p>
+</section>
+
+<!-- ── SESSION PIN ── -->
+<section id="pin-section" aria-label="Enter session PIN">
+  <h2>Session PIN Required</h2>
+  <p>Your lecturer has enabled a session PIN.<br/>Enter it to proceed.</p>
+  <input type="number" id="pin-input" maxlength="6"
+         placeholder="000000" aria-label="Session PIN" />
+  <br/>
+  <button class="btn" style="max-width:200px;" onclick="submitPin()">Confirm</button>
+  <p id="pin-error" style="color:var(--error);margin-top:10px;min-height:18px;" role="alert" aria-live="polite"></p>
+</section>
+
+<!-- ── SCANNER ── -->
+<section id="scanner-section" aria-label="QR Code Scanner">
+  <h2>Scan Attendance QR Code</h2>
+  <p>Point your camera at the QR code on the screen</p>
+  <div id="camera-wrap">
+    <video id="camera-feed" autoplay playsinline muted></video>
+    <div class="scan-overlay">
+      <div class="scan-corner tl"></div>
+      <div class="scan-corner tr"></div>
+      <div class="scan-corner bl"></div>
+      <div class="scan-corner br"></div>
+    </div>
+  </div>
+  <p id="scan-status" aria-live="polite">Initialising camera…</p>
+</section>
+
+<!-- ── FEEDBACK ── -->
+<div id="feedback-overlay" role="alert" aria-live="assertive">
+  <div class="feedback-icon" id="feedback-icon"></div>
+  <div id="feedback-msg"></div>
+  <div class="feedback-sub" id="feedback-sub"></div>
+  <button class="feedback-retry" onclick="resetScanner()">Scan Again</button>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.min.js"></script>
+<script>
+'use strict';
+
+// ── State ──────────────────────────────────────────────────────
+let sessionToken = sessionStorage.getItem('sessionToken');
+let sessionPin   = null;
+let pinRequired  = false;
+let scanning     = false;
+let cameraStream = null;
+let scanInterval = null;
+
+// ── On load ───────────────────────────────────────────────────
+window.addEventListener('load', () => {
+  if (sessionToken) {
+    showScanner();
+  }
+  document.getElementById('password').addEventListener('keydown', e => {
+    if (e.key === 'Enter') doLogin();
+  });
+});
+
+// ── Login ──────────────────────────────────────────────────────
+async function doLogin() {
+  const email    = document.getElementById('email').value.trim();
+  const password = document.getElementById('password').value;
+  const btn      = document.getElementById('login-btn');
+  const errEl    = document.getElementById('login-error');
+
+  errEl.textContent = '';
+  if (!email || !password) {
+    errEl.textContent = 'Please enter your email and password.';
+    return;
+  }
+
+  btn.disabled = true;
+  btn.textContent = 'Signing in…';
+
+  try {
+    const res  = await fetch('/api/auth/login', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email, password }),
+    });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error || 'Login failed');
+
+    sessionToken = data.token;
+    sessionStorage.setItem('sessionToken', sessionToken);
+    document.getElementById('user-label').textContent = data.user.fullName;
+
+    showScanner();
+  } catch (err) {
+    errEl.textContent = err.message;
+  } finally {
+    btn.disabled = false;
+    btn.textContent = 'Sign In';
+  }
+}
+
+// ── PIN submission ─────────────────────────────────────────────
+function submitPin() {
+  const pin = document.getElementById('pin-input').value.trim();
+  if (pin.length < 4) {
+    document.getElementById('pin-error').textContent = 'Please enter the full PIN.';
+    return;
+  }
+  sessionPin = pin;
+  document.getElementById('pin-section').style.display  = 'none';
+  document.getElementById('scanner-section').style.display = 'block';
+  startCamera();
+}
+
+// ── Show scanner (or PIN first if required) ────────────────────
+async function showScanner() {
+  document.getElementById('login-section').style.display = 'none';
+
+  // Check if active session requires a PIN
+  // (In production, derive session ID from URL param or server response)
+  // Here we just try to start scanning directly; PIN enforcement is server-side
+  document.getElementById('scanner-section').style.display = 'block';
+  await startCamera();
+}
+
+// ── Camera ────────────────────────────────────────────────────
+async function startCamera() {
+  document.getElementById('scan-status').textContent = 'Starting camera…';
+  try {
+    cameraStream = await navigator.mediaDevices.getUserMedia({
+      video: { facingMode: 'environment', width: { ideal: 1280 }, height: { ideal: 1280 } },
+    });
+    const video = document.getElementById('camera-feed');
+    video.srcObject = cameraStream;
+    await video.play();
+
+    document.getElementById('scan-status').textContent = 'Camera ready — point at QR code';
+    scanning = true;
+    scanInterval = requestAnimationFrame(scanFrame);
+  } catch (err) {
+    document.getElementById('scan-status').textContent =
+      'Camera access denied. Please allow camera permission and reload.';
+  }
+}
+
+// ── QR scanning loop ──────────────────────────────────────────
+function scanFrame() {
+  if (!scanning) return;
+
+  const video = document.getElementById('camera-feed');
+  if (video.readyState < video.HAVE_ENOUGH_DATA) {
+    scanInterval = requestAnimationFrame(scanFrame);
+    return;
+  }
+
+  const canvas = document.createElement('canvas');
+  canvas.width  = video.videoWidth;
+  canvas.height = video.videoHeight;
+  const ctx = canvas.getContext('2d');
+  ctx.drawImage(video, 0, 0);
+
+  const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+  const code = jsQR(imageData.data, canvas.width, canvas.height, {
+    inversionAttempts: 'dontInvert',
+  });
+
+  if (code) {
+    stopCamera();
+    submitToken(code.data);
+  } else {
+    scanInterval = requestAnimationFrame(scanFrame);
+  }
+}
+
+function stopCamera() {
+  scanning = false;
+  if (cameraStream) {
+    cameraStream.getTracks().forEach(t => t.stop());
+    cameraStream = null;
+  }
+}
+
+// ── Submit token to API ───────────────────────────────────────
+async function submitToken(token) {
+  document.getElementById('scan-status').textContent = 'Verifying…';
+
+  // Compute lightweight device fingerprint
+  const fp = await computeFingerprint();
+
+  const body = { token, fingerprint: fp };
+  if (sessionPin) body.pin = sessionPin;
+
+  try {
+    const res  = await fetch('/api/attendance/checkin', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'Authorization': `Bearer ${sessionToken}`,
+      },
+      body: JSON.stringify(body),
+    });
+    const data = await res.json();
+
+    if (res.ok) {
+      showFeedback('success', '✓', data.message || 'Attendance recorded',
+                   data.isLate ? 'You have been marked as late.' : '');
+    } else {
+      showFeedback('error', '✗', data.error || 'Check-in failed', '');
+    }
+  } catch {
+    showFeedback('error', '✗', 'Network error', 'Please check your connection and try again.');
+  }
+}
+
+// ── Feedback overlay ──────────────────────────────────────────
+function showFeedback(type, icon, msg, sub) {
+  const overlay = document.getElementById('feedback-overlay');
+  overlay.className        = type;
+  overlay.style.display    = 'flex';
+  document.getElementById('feedback-icon').textContent = icon;
+  document.getElementById('feedback-msg').textContent  = msg;
+  document.getElementById('feedback-sub').textContent  = sub;
+
+  // Auto-dismiss success after 5 seconds
+  if (type === 'success') {
+    setTimeout(() => { overlay.style.display = 'none'; }, 5000);
+  }
+}
+
+function resetScanner() {
+  document.getElementById('feedback-overlay').style.display = 'none';
+  document.getElementById('scan-status').textContent = 'Restarting camera…';
+  startCamera();
+}
+
+// ── Device fingerprint (privacy-safe, browser attributes only) ─
+async function computeFingerprint() {
+  const raw = [
+    navigator.userAgent,
+    navigator.language,
+    screen.width + 'x' + screen.height,
+    Intl.DateTimeFormat().resolvedOptions().timeZone,
+    navigator.hardwareConcurrency || 0,
+  ].join('|');
+
+  const buf    = new TextEncoder().encode(raw);
+  const digest = await crypto.subtle.digest('SHA-256', buf);
+  return Array.from(new Uint8Array(digest))
+    .map(b => b.toString(16).padStart(2, '0'))
+    .join('');
+}
+</script>
+</body>
+</html>

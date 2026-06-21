@@ -1,0 +1,466 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>QR Attendance — Lecturer Dashboard</title>
+  <style>
+    :root {
+      --blue: #003865; --light: #0078be;
+      --green: #1a7a1a; --orange: #d6891a; --red: #ae1a1a;
+      --bg: #f0f4f8; --card: #fff;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+           background: var(--bg); color: #222; }
+
+    header {
+      background: var(--blue); color: #fff;
+      padding: 14px 28px; display: flex;
+      align-items: center; justify-content: space-between;
+    }
+    header h1 { font-size: 1.15rem; }
+    header span { font-size: .85rem; opacity: .8; }
+    .btn { padding: 9px 18px; border: none; border-radius: 7px; font-size: .9rem;
+           font-weight: 600; cursor: pointer; transition: background .2s; }
+    .btn-primary { background: var(--blue); color: #fff; }
+    .btn-primary:hover { background: var(--light); }
+    .btn-danger  { background: var(--red); color: #fff; }
+    .btn-success { background: var(--green); color: #fff; }
+    .btn-outline { background: #fff; color: var(--blue); border: 2px solid var(--blue); }
+    .btn:disabled { opacity: .5; cursor: not-allowed; }
+
+    .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 20px;
+            max-width: 1200px; margin: 24px auto; padding: 0 20px; }
+    @media(max-width:768px) { .grid { grid-template-columns: 1fr; } }
+
+    .card { background: var(--card); border-radius: 12px;
+            padding: 22px; box-shadow: 0 2px 12px rgba(0,0,0,.08); }
+    .card h2 { font-size: 1rem; color: var(--blue); margin-bottom: 14px;
+               border-bottom: 2px solid var(--blue); padding-bottom: 6px; }
+
+    /* QR panel */
+    #qr-canvas { display: block; margin: 0 auto; border-radius: 8px; }
+    #qr-countdown {
+      text-align: center; margin-top: 10px; font-size: 1rem;
+      color: var(--orange); font-weight: 700;
+    }
+    #qr-note { text-align: center; font-size: .8rem; color: #666; margin-top: 6px; }
+
+    /* Stat chips */
+    .stats { display: flex; gap: 12px; flex-wrap: wrap; margin-bottom: 14px; }
+    .stat  { flex: 1; min-width: 80px; background: var(--bg); border-radius: 8px;
+             padding: 10px; text-align: center; }
+    .stat .val { font-size: 1.6rem; font-weight: 700; color: var(--blue); }
+    .stat .lbl { font-size: .75rem; color: #666; }
+    .stat.late .val { color: var(--orange); }
+
+    /* Attendance table */
+    #attendance-table { width: 100%; border-collapse: collapse; font-size: .88rem; }
+    #attendance-table th {
+      background: var(--blue); color: #fff;
+      padding: 8px 10px; text-align: left; font-weight: 600;
+    }
+    #attendance-table td { padding: 7px 10px; border-bottom: 1px solid #eee; }
+    #attendance-table tr:nth-child(even) td { background: #f8fafc; }
+    .badge-late { background: #fff3cd; color: #856404;
+                  border-radius: 4px; padding: 2px 7px; font-size: .78rem; }
+    .badge-on   { background: #d4edda; color: var(--green);
+                  border-radius: 4px; padding: 2px 7px; font-size: .78rem; }
+
+    /* Session form */
+    .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .field { display: flex; flex-direction: column; gap: 5px; }
+    .field label { font-size: .82rem; font-weight: 600; color: #444; }
+    .field input, .field select {
+      padding: 8px 12px; border: 1.5px solid #ccc; border-radius: 7px; font-size: .9rem;
+    }
+    .field input:focus, .field select:focus { outline: none; border-color: var(--blue); }
+    .checkbox-row { display: flex; align-items: center; gap: 8px; font-size: .88rem; margin-top: 6px; }
+    #session-pin-display {
+      display: none; margin-top: 12px; padding: 10px; background: #fff3cd;
+      border-radius: 8px; text-align: center; font-size: 1.4rem; font-weight: 700;
+      letter-spacing: .4rem; color: #856404;
+    }
+
+    /* Status bar */
+    #status-bar {
+      max-width: 1200px; margin: 0 auto 0; padding: 0 20px;
+    }
+    #session-status {
+      display: inline-flex; align-items: center; gap: 8px;
+      padding: 8px 16px; border-radius: 20px; font-size: .88rem; font-weight: 600;
+    }
+    .status-open   { background: #d4edda; color: var(--green); }
+    .status-closed { background: #f8d7da; color: var(--red); }
+    .status-none   { background: #e2e8f0; color: #555; }
+    .dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; }
+    .dot-green { background: var(--green); animation: pulse 1.5s infinite; }
+    .dot-red   { background: var(--red); }
+    .dot-gray  { background: #aaa; }
+    @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:.4} }
+  </style>
+</head>
+<body>
+
+<header>
+  <h1>🎓 QR Attendance Dashboard — Lecturer View</h1>
+  <span id="header-user">Loading…</span>
+</header>
+
+<div style="max-width:1200px;margin:16px auto;padding:0 20px;display:flex;align-items:center;gap:12px;flex-wrap:wrap;">
+  <div id="session-status" class="status-none">
+    <span class="dot dot-gray"></span> No active session
+  </div>
+  <button class="btn btn-danger" id="close-btn" onclick="closeSession()" style="display:none;">
+    Close Session
+  </button>
+  <button class="btn btn-success" onclick="exportCSV()" id="export-btn" style="display:none;">
+    ⬇ Export CSV
+  </button>
+</div>
+
+<div class="grid">
+
+  <!-- ── Left column ── -->
+  <div style="display:flex;flex-direction:column;gap:20px;">
+
+    <!-- Create Session -->
+    <div class="card" id="create-card">
+      <h2>Create New Session</h2>
+      <div class="form-grid">
+        <div class="field">
+          <label>Module Code *</label>
+          <input type="text" id="f-module" placeholder="e.g. COSC11050" />
+        </div>
+        <div class="field">
+          <label>Module Name</label>
+          <input type="text" id="f-name" placeholder="e.g. Software Engineering" />
+        </div>
+        <div class="field">
+          <label>Room</label>
+          <input type="text" id="f-room" placeholder="e.g. A203" />
+        </div>
+        <div class="field">
+          <label>Late after (minutes)</label>
+          <input type="number" id="f-late" placeholder="10" min="1" max="60" />
+        </div>
+      </div>
+      <div class="checkbox-row">
+        <input type="checkbox" id="f-pin" />
+        <label for="f-pin">Enable session PIN (extra anti-proxy layer)</label>
+      </div>
+      <div id="session-pin-display" aria-live="polite"></div>
+      <button class="btn btn-primary" style="margin-top:14px;width:100%;"
+              onclick="createSession()">▶ Open Session</button>
+      <p id="session-error" style="color:var(--red);font-size:.85rem;margin-top:8px;"></p>
+    </div>
+
+    <!-- Live QR Code -->
+    <div class="card" id="qr-card" style="display:none;">
+      <h2>Live QR Code</h2>
+      <canvas id="qr-canvas" width="380" height="380"></canvas>
+      <p id="qr-countdown">Refreshing in 20s</p>
+      <p id="qr-note">This code refreshes every 20 seconds — students must scan before it changes</p>
+    </div>
+
+    <!-- Analytics Chart -->
+    <div class="card">
+      <h2>Attendance Trends</h2>
+      <canvas id="trend-chart" height="200"></canvas>
+      <p style="font-size:.78rem;color:#888;margin-top:8px;text-align:center;">
+        Last 10 sessions for selected module
+      </p>
+    </div>
+  </div>
+
+  <!-- ── Right column ── -->
+  <div style="display:flex;flex-direction:column;gap:20px;">
+
+    <!-- Live stats -->
+    <div class="card" id="stats-card">
+      <h2>Session Stats</h2>
+      <div class="stats">
+        <div class="stat"><div class="val" id="s-checked">0</div><div class="lbl">Checked In</div></div>
+        <div class="stat late"><div class="val" id="s-late">0</div><div class="lbl">Late</div></div>
+        <div class="stat"><div class="val" id="s-pct">—</div><div class="lbl">Attendance %</div></div>
+      </div>
+      <p style="font-size:.8rem;color:#888;" id="s-updated">Not yet started</p>
+    </div>
+
+    <!-- Live attendance list -->
+    <div class="card" style="overflow:auto;max-height:520px;">
+      <h2>Attendance List <span id="rec-count" style="font-weight:400;color:#888;font-size:.85rem;"></span></h2>
+      <table id="attendance-table">
+        <thead>
+          <tr>
+            <th>#</th>
+            <th>Student Name</th>
+            <th>Banner ID</th>
+            <th>Time</th>
+            <th>Status</th>
+          </tr>
+        </thead>
+        <tbody id="attendance-body">
+          <tr><td colspan="5" style="text-align:center;color:#aaa;padding:20px;">
+            No check-ins yet
+          </td></tr>
+        </tbody>
+      </table>
+    </div>
+
+  </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/qrcode@1.5.3/build/qrcode.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+<script>
+'use strict';
+
+// ── State ─────────────────────────────────────────────────────
+const token       = sessionStorage.getItem('sessionToken') || prompt('Paste your session token:');
+let   activeSessionId   = null;
+let   qrRefreshInterval = null;
+let   pollInterval      = null;
+let   countdownTimer    = null;
+let   countdown         = 20;
+let   trendChart        = null;
+const QR_EXPIRY   = 20;     // seconds — must match server TOKEN_EXPIRY_SECONDS
+
+const authHeaders = () => ({
+  'Content-Type': 'application/json',
+  'Authorization': `Bearer ${token}`,
+});
+
+// ── Init ──────────────────────────────────────────────────────
+window.addEventListener('load', async () => {
+  await fetchMe();
+  initTrendChart();
+});
+
+async function fetchMe() {
+  try {
+    const res  = await fetch('/api/auth/me', { headers: authHeaders() });
+    const data = await res.json();
+    if (res.ok) document.getElementById('header-user').textContent =
+      `${data.user.full_name} (${data.user.role})`;
+  } catch { /* ignore */ }
+}
+
+// ── Create session ────────────────────────────────────────────
+async function createSession() {
+  const moduleCode         = document.getElementById('f-module').value.trim().toUpperCase();
+  const moduleName         = document.getElementById('f-name').value.trim();
+  const room               = document.getElementById('f-room').value.trim();
+  const lateThresholdMinutes = parseInt(document.getElementById('f-late').value) || null;
+  const enablePin          = document.getElementById('f-pin').checked;
+  const errEl              = document.getElementById('session-error');
+
+  errEl.textContent = '';
+  if (!moduleCode) { errEl.textContent = 'Module code is required.'; return; }
+
+  try {
+    const res  = await fetch('/api/sessions', {
+      method: 'POST',
+      headers: authHeaders(),
+      body: JSON.stringify({ moduleCode, moduleName, room, lateThresholdMinutes, enablePin }),
+    });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error);
+
+    activeSessionId = data.session.session_id;
+
+    // Show PIN if generated
+    if (data.pin) {
+      const pinEl = document.getElementById('session-pin-display');
+      pinEl.style.display = 'block';
+      pinEl.innerHTML = `📌 Session PIN: <strong>${data.pin}</strong>
+        <div style="font-size:.8rem;font-weight:400;margin-top:4px;">Tell students in the room only</div>`;
+    }
+
+    document.getElementById('create-card').style.display = 'none';
+    document.getElementById('qr-card').style.display     = 'block';
+    document.getElementById('close-btn').style.display   = 'inline-flex';
+    document.getElementById('export-btn').style.display  = 'inline-flex';
+
+    setStatusOpen();
+    await refreshQR();
+    startQRAutoRefresh();
+    startPolling();
+    loadTrendData(moduleCode);
+
+  } catch (err) {
+    errEl.textContent = err.message;
+  }
+}
+
+// ── QR generation ─────────────────────────────────────────────
+async function refreshQR() {
+  try {
+    const res  = await fetch(`/api/sessions/${activeSessionId}/qr`, { headers: authHeaders() });
+    const data = await res.json();
+    if (!res.ok) return;
+
+    const canvas = document.getElementById('qr-canvas');
+    await QRCode.toCanvas(canvas, data.token, {
+      errorCorrectionLevel: 'M',
+      width: 380,
+      color: { dark: '#003865', light: '#ffffff' },
+    });
+
+    // Reset countdown
+    countdown = QR_EXPIRY;
+    clearInterval(countdownTimer);
+    countdownTimer = setInterval(() => {
+      countdown--;
+      document.getElementById('qr-countdown').textContent =
+        `Refreshing in ${countdown}s`;
+      if (countdown <= 0) clearInterval(countdownTimer);
+    }, 1000);
+
+  } catch { /* network error — next interval will retry */ }
+}
+
+function startQRAutoRefresh() {
+  clearInterval(qrRefreshInterval);
+  qrRefreshInterval = setInterval(refreshQR, QR_EXPIRY * 1000);
+}
+
+// ── Live attendance polling ───────────────────────────────────
+function startPolling() {
+  clearInterval(pollInterval);
+  pollInterval = setInterval(fetchAttendance, 5000);
+  fetchAttendance();  // immediate first fetch
+}
+
+async function fetchAttendance() {
+  if (!activeSessionId) return;
+  try {
+    const res  = await fetch(`/api/sessions/${activeSessionId}/report`, { headers: authHeaders() });
+    const data = await res.json();
+    if (!res.ok) return;
+    renderAttendance(data.records);
+  } catch { /* ignore */ }
+}
+
+function renderAttendance(records) {
+  const tbody = document.getElementById('attendance-body');
+  tbody.innerHTML = '';
+
+  if (!records.length) {
+    tbody.innerHTML = '<tr><td colspan="5" style="text-align:center;color:#aaa;padding:20px;">No check-ins yet</td></tr>';
+  } else {
+    records.forEach((r, i) => {
+      const time = new Date(r.check_in_time).toLocaleTimeString('en-GB');
+      tbody.innerHTML += `
+        <tr>
+          <td>${i + 1}</td>
+          <td>${escHtml(r.full_name)}</td>
+          <td>${escHtml(r.banner_id || '—')}</td>
+          <td>${time}</td>
+          <td>
+            ${r.is_late ? '<span class="badge-late">Late</span>' : '<span class="badge-on">On time</span>'}
+          </td>
+        </tr>`;
+    });
+  }
+
+  const late = records.filter(r => r.is_late).length;
+  document.getElementById('s-checked').textContent = records.length;
+  document.getElementById('s-late').textContent    = late;
+  document.getElementById('s-pct').textContent     = records.length
+    ? Math.round(records.length / 30 * 100) + '%'  // replace 30 with cohort size
+    : '—';
+  document.getElementById('s-updated').textContent =
+    `Last updated: ${new Date().toLocaleTimeString('en-GB')}`;
+  document.getElementById('rec-count').textContent = `(${records.length})`;
+}
+
+// ── Close session ─────────────────────────────────────────────
+async function closeSession() {
+  if (!confirm('Close this session? Students will no longer be able to check in.')) return;
+  try {
+    const res = await fetch(`/api/sessions/${activeSessionId}/close`, {
+      method: 'PATCH', headers: authHeaders(),
+    });
+    if (res.ok) {
+      clearInterval(qrRefreshInterval);
+      clearInterval(pollInterval);
+      clearInterval(countdownTimer);
+      setStatusClosed();
+      document.getElementById('close-btn').style.display = 'none';
+      document.getElementById('qr-card').style.display   = 'none';
+      document.getElementById('qr-countdown').textContent = 'Session closed';
+    }
+  } catch (err) { alert('Error closing session: ' + err.message); }
+}
+
+// ── CSV export ────────────────────────────────────────────────
+function exportCSV() {
+  if (!activeSessionId) return;
+  window.open(`/api/sessions/${activeSessionId}/export?token=${encodeURIComponent(token)}`);
+}
+
+// ── Status bar ────────────────────────────────────────────────
+function setStatusOpen() {
+  const el = document.getElementById('session-status');
+  el.className = 'status-open';
+  el.innerHTML = '<span class="dot dot-green"></span> Session Open';
+}
+function setStatusClosed() {
+  const el = document.getElementById('session-status');
+  el.className = 'status-closed';
+  el.innerHTML = '<span class="dot dot-red"></span> Session Closed';
+}
+
+// ── Analytics chart ───────────────────────────────────────────
+function initTrendChart() {
+  const ctx = document.getElementById('trend-chart').getContext('2d');
+  trendChart = new Chart(ctx, {
+    type: 'bar',
+    data: {
+      labels: [],
+      datasets: [{
+        label: 'Attendance %',
+        data: [],
+        backgroundColor: 'rgba(0,56,101,.7)',
+        borderColor: '#003865',
+        borderWidth: 1,
+        borderRadius: 4,
+      }],
+    },
+    options: {
+      responsive: true,
+      scales: {
+        y: { min: 0, max: 100, ticks: { callback: v => v + '%' } },
+        x: { ticks: { maxRotation: 45 } },
+      },
+      plugins: { legend: { display: false } },
+    },
+  });
+}
+
+async function loadTrendData(moduleCode) {
+  try {
+    const res  = await fetch(`/api/analytics/module/${moduleCode}`, { headers: authHeaders() });
+    const data = await res.json();
+    if (!res.ok || !data.sessions) return;
+
+    const labels = data.sessions.map(s => new Date(s.start_time).toLocaleDateString('en-GB'));
+    const pcts   = data.sessions.map(s => parseFloat(s.attendance_pct) || 0);
+
+    trendChart.data.labels            = labels.reverse();
+    trendChart.data.datasets[0].data  = pcts.reverse();
+    trendChart.update();
+  } catch { /* chart remains empty */ }
+}
+
+// ── Utility ───────────────────────────────────────────────────
+function escHtml(str) {
+  return String(str)
+    .replace(/&/g,'&amp;').replace(/</g,'&lt;')
+    .replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+</script>
+</body>
+</html>

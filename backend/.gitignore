@@ -1,0 +1,47 @@
+# =============================================================
+# .gitignore — Smart QR Attendance System
+# =============================================================
+
+# Environment variables (NEVER commit)
+.env
+.env.local
+.env.*.local
+
+# Dependencies
+node_modules/
+npm-debug.log*
+yarn-debug.log*
+
+# Build outputs
+dist/
+build/
+
+# Test outputs
+coverage/
+*.jtl
+results/*.jtl
+
+# Logs
+logs/
+*.log
+
+# OS files
+.DS_Store
+Thumbs.db
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# Database dumps (may contain sensitive data)
+*.sql.dump
+*.backup
+
+# Generated QR codes (temporary)
+public/qr_cache/
+
+# PM2 / process manager
+ecosystem.config.js
+.pm2/
