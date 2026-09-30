@@ -6,7 +6,7 @@
               enabled="true">
       <stringProp name="TestPlan.comments">
         Smart QR Attendance System Load Test
-        Author: Muhammad Mujahid | UWS MSc Computing 2025-26
+        Author: Muhammad Abdul Rahman | UWS MSc Information Technology 2025-26
         Scenarios:
           1. Concurrent check-ins (40 users, simulating a full cohort)
           2. QR token refresh rate (1 req/20s from dashboard)

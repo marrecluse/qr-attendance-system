@@ -1,8 +1,8 @@
 {
   "name": "qr-attendance-system",
   "version": "1.0.0",
-  "description": "Smart QR Attendance System — UWS MSc Dissertation 2025-26",
-  "author": "Muhammad Mujahid <B01800973@studentmail.uws.ac.uk>",
+  "description": "Smart QR Attendance System — UWS MSc Information Technology 2025-26",
+  "author": "Muhammad Abdul Rahman",
   "license": "MIT",
   "main": "server.js",
   "scripts": {

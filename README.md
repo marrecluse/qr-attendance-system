@@ -1,5 +1,5 @@
 # Smart QR Attendance System
-**Author:** Muhammad Mujahid | B01800973 | UWS MSc Computing 2025-26
+**Author:** Muhammad Abdul Rahman | UWS MSc Information Technology 2025-26
 
 ---
 

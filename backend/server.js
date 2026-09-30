@@ -1,6 +1,6 @@
 // =============================================================
 // server.js — Entry point for Smart QR Attendance System API
-// Author: Muhammad Mujahid | UWS MSc Computing 2025-26
+// Author: Muhammad Abdul Rahman | UWS MSc Information Technology 2025-26
 // =============================================================
 'use strict';
 

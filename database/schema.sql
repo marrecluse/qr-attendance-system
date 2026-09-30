@@ -1,7 +1,7 @@
 -- =============================================================
 -- Smart QR Attendance System — PostgreSQL 15 Schema
--- Author: Muhammad Mujahid | Banner ID: B01800973
--- UWS MSc Computing Dissertation 2025-26
+-- Author: Muhammad Abdul Rahman
+-- UWS MSc Information Technology 2025-26
 -- =============================================================
 
 -- Extensions
@@ -166,7 +166,7 @@ VALUES
   ('n.salau@uws.ac.uk',
    '$2b$12$placeholder_hash_lect',
    'lecturer', 'Dr Nurudeen Salau', 'STAFF001'),
-  ('b01800973@studentmail.uws.ac.uk',
+  ('demo.student@studentmail.uws.ac.uk',
    '$2b$12$placeholder_hash_student',
-   'student', 'Muhammad Mujahid', 'B01800973')
+   'student', 'Demo Student', 'DEMO001')
 ON CONFLICT (email) DO NOTHING;
